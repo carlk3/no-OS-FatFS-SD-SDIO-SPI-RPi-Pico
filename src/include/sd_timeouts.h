@@ -18,6 +18,7 @@ typedef struct {
     unsigned rp2040_sdio_tx_poll;
     unsigned sd_sdio_begin;
     unsigned sd_sdio_stopTransmission;
+    unsigned sd_data_token;
 } sd_timeouts_t;
 
 extern sd_timeouts_t sd_timeouts;

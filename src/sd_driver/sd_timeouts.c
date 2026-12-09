@@ -16,4 +16,5 @@ sd_timeouts_t sd_timeouts __attribute__((weak)) = {
     .rp2040_sdio_tx_poll = 5000, // Timeout in ms for response
     .sd_sdio_begin = 1000, // Timeout in ms for response
     .sd_sdio_stopTransmission = 200, // Timeout in ms for response
+    .sd_data_token = 250, // Timeout in ms for a read's data token (SPI); 0 = use sd_command
 };

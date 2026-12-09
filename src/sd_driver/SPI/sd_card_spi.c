@@ -742,12 +742,16 @@ uint32_t sd_spi_sectors(sd_card_t *sd_card_p) {
 static bool sd_wait_token(sd_card_t *sd_card_p, uint8_t token) {
     //TRACE_PRINTF("%s(0x%02x)\n", __FUNCTION__, token);
 
+    // The spec's read access time (NAC) is at most 100 ms; a card that has not sent the token by
+    // sd_data_token is not going to, and sd_read_blocks retries after deselecting it.
+    // 0 (an older sd_timeouts definition without the field) keeps the old sd_command timeout.
+    const uint32_t timeout = sd_timeouts.sd_data_token ? sd_timeouts.sd_data_token : sd_timeouts.sd_command;
     uint32_t start = millis();
     do {
         if (token == sd_spi_read(sd_card_p)) {
             return true;
         }
-    } while (millis() - start < sd_timeouts.sd_command);
+    } while (millis() - start < timeout);
 
     DBG_PRINTF("sd_wait_token: timeout\n");
     return false;
@@ -903,6 +907,12 @@ static block_dev_err_t sd_read_blocks(sd_card_t *sd_card_p, uint8_t *buffer,
             if (SD_BLOCK_DEVICE_ERROR_NONE !=
                     sd_cmd(sd_card_p, CMD12_STOP_TRANSMISSION, 0x0, false, 0))
                 break;
+            // Some cards accept CMD17 (R1 = 0x00), then send only 0xFF and stay stalled through
+            // CMD12 and every retry for as long as CS stays low. Deselecting the card clears it,
+            // so deselect and reselect before retrying.
+            sd_spi_deselect(sd_card_p);
+            sd_spi_write(sd_card_p, SPI_FILL_CHAR);
+            sd_spi_select(sd_card_p);
         }
     } while (--retries && status != SD_BLOCK_DEVICE_ERROR_NONE);
     sd_release(sd_card_p);
